@@ -12,6 +12,8 @@ transient errors. See mailcow_api.py for the recovery strategy.
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -88,13 +90,21 @@ def domain_update(ctx: AdminContext) -> ToolHandler:
     async def h(args: dict[str, Any]) -> Any:
         with ctx.audit.trace("domain_update", args):
             attr: dict[str, Any] = {}
-            if "defquota_mb" in args: attr["defquota"] = args["defquota_mb"]
-            if "maxquota_mb" in args: attr["maxquota"] = args["maxquota_mb"]
-            if "quota_mb" in args: attr["quota"] = args["quota_mb"]
-            if "mailboxes" in args: attr["mailboxes"] = args["mailboxes"]
-            if "aliases" in args: attr["aliases"] = args["aliases"]
-            if "active" in args: attr["active"] = _b(args["active"])
-            return await ctx.client.post("/api/v1/edit/domain", {"items": [args["domain"]], "attr": attr})
+            if "defquota_mb" in args:
+                attr["defquota"] = args["defquota_mb"]
+            if "maxquota_mb" in args:
+                attr["maxquota"] = args["maxquota_mb"]
+            if "quota_mb" in args:
+                attr["quota"] = args["quota_mb"]
+            if "mailboxes" in args:
+                attr["mailboxes"] = args["mailboxes"]
+            if "aliases" in args:
+                attr["aliases"] = args["aliases"]
+            if "active" in args:
+                attr["active"] = _b(args["active"])
+            return await ctx.client.post(
+                "/api/v1/edit/domain", {"items": [args["domain"]], "attr": attr}
+            )
     return h
 
 
@@ -110,8 +120,10 @@ def domain_set_footer(ctx: AdminContext) -> ToolHandler:
     async def h(args: dict[str, Any]) -> Any:
         with ctx.audit.trace("domain_set_footer", args):
             attr = {}
-            if "html" in args: attr["html"] = args["html"]
-            if "plain" in args: attr["plain"] = args["plain"]
+            if "html" in args:
+                attr["html"] = args["html"]
+            if "plain" in args:
+                attr["plain"] = args["plain"]
             return await ctx.client.post(
                     "/api/v1/edit/domain/footer",
                     {"items": [args["domain"]], "attr": attr},
@@ -191,7 +203,9 @@ def mailbox_update(ctx: AdminContext) -> ToolHandler:
                 if k_in in args:
                     v = args[k_in]
                     attr[k_api] = _b(v) if isinstance(v, bool) else v
-            return await ctx.client.post("/api/v1/edit/mailbox", {"items": [args["email"]], "attr": attr})
+            return await ctx.client.post(
+                "/api/v1/edit/mailbox", {"items": [args["email"]], "attr": attr}
+            )
     return h
 
 
@@ -203,7 +217,10 @@ def mailbox_set_password(ctx: AdminContext) -> ToolHandler:
         with ctx.audit.trace("mailbox_set_password", args):
             return await ctx.client.post(
                     "/api/v1/edit/mailbox",
-                    {"items": [args["email"]], "attr": {"password": args["password"], "password2": args["password"]}},
+                    {"items": [args["email"]], "attr": {
+                        "password": args["password"],
+                        "password2": args["password"],
+                    }},
                 )
     return h
 
@@ -317,8 +334,10 @@ def alias_update(ctx: AdminContext) -> ToolHandler:
             if not target:
                 raise RuntimeError(f"alias '{args['address']}' not found")
             attr: dict[str, Any] = {}
-            if "goto" in args: attr["goto"] = args["goto"]
-            if "active" in args: attr["active"] = _b(args["active"])
+            if "goto" in args:
+                attr["goto"] = args["goto"]
+            if "active" in args:
+                attr["active"] = _b(args["active"])
             return await ctx.client.post(
                 "/api/v1/edit/alias",
                 {"items": [str(target["id"])], "attr": attr},
@@ -684,10 +703,15 @@ def sync_job_update(ctx: AdminContext) -> ToolHandler:
     async def h(args: dict[str, Any]) -> Any:
         with ctx.audit.trace("sync_job_update", args):
             attr: dict[str, Any] = {}
-            if "mins_interval" in args: attr["mins_interval"] = args["mins_interval"]
-            if "active" in args: attr["active"] = _b(args["active"])
-            if "password" in args: attr["password1"] = args["password"]
-            return await ctx.client.post("/api/v1/edit/syncjob", {"items": [str(args["id"])], "attr": attr})
+            if "mins_interval" in args:
+                attr["mins_interval"] = args["mins_interval"]
+            if "active" in args:
+                attr["active"] = _b(args["active"])
+            if "password" in args:
+                attr["password1"] = args["password"]
+            return await ctx.client.post(
+                "/api/v1/edit/syncjob", {"items": [str(args["id"])], "attr": attr}
+            )
     return h
 
 
@@ -781,7 +805,9 @@ def domain_admin_create(ctx: AdminContext) -> ToolHandler:
         with ctx.audit.trace("domain_admin_create", args):
             return await ctx.client.post("/api/v1/add/domain-admin", {
                     "username": args["username"],
-                    "domains": ",".join(args["domains"]) if isinstance(args["domains"], list) else args["domains"],
+                    "domains": ",".join(args["domains"])
+                    if isinstance(args["domains"], list)
+                    else args["domains"],
                     "password": args["password"],
                     "password2": args["password"],
                     "active": _b(args.get("active", True)),
@@ -794,12 +820,19 @@ def domain_admin_update(ctx: AdminContext) -> ToolHandler:
         with ctx.audit.trace("domain_admin_update", args):
             attr: dict[str, Any] = {}
             if "domains" in args:
-                attr["domains"] = ",".join(args["domains"]) if isinstance(args["domains"], list) else args["domains"]
+                attr["domains"] = (
+                    ",".join(args["domains"])
+                    if isinstance(args["domains"], list)
+                    else args["domains"]
+                )
             if "password" in args:
                 attr["password"] = args["password"]
                 attr["password2"] = args["password"]
-            if "active" in args: attr["active"] = _b(args["active"])
-            return await ctx.client.post("/api/v1/edit/domain-admin", {"items": [args["username"]], "attr": attr})
+            if "active" in args:
+                attr["active"] = _b(args["active"])
+            return await ctx.client.post(
+                "/api/v1/edit/domain-admin", {"items": [args["username"]], "attr": attr}
+            )
     return h
 
 
@@ -824,7 +857,9 @@ def domain_admin_delete(ctx: AdminContext) -> ToolHandler:
 def domain_admin_sso_token(ctx: AdminContext) -> ToolHandler:
     async def h(args: dict[str, Any]) -> Any:
         with ctx.audit.trace("domain_admin_sso_token", args):
-            return await ctx.client.post("/api/v1/add/sso/domain-admin", {"username": args["username"]})
+            return await ctx.client.post(
+                "/api/v1/add/sso/domain-admin", {"username": args["username"]}
+            )
     return h
 
 
@@ -962,7 +997,8 @@ def fail2ban_update(ctx: AdminContext) -> ToolHandler:
                 ("whitelist", "whitelist"), ("blacklist", "blacklist"),
                 ("manage_external", "manage_external"),
             ]:
-                if k_in in args: attr[k_api] = args[k_in]
+                if k_in in args:
+                    attr[k_api] = args[k_in]
             return await ctx.client.post("/api/v1/edit/fail2ban", {"items": ["none"], "attr": attr})
     return h
 
@@ -1057,8 +1093,10 @@ def cors_settings_update(ctx: AdminContext) -> ToolHandler:
     async def h(args: dict[str, Any]) -> Any:
         with ctx.audit.trace("cors_settings_update", args):
             attr: dict[str, Any] = {}
-            if "allowed_origins" in args: attr["allowed_origins"] = args["allowed_origins"]
-            if "allowed_methods" in args: attr["allowed_methods"] = args["allowed_methods"]
+            if "allowed_origins" in args:
+                attr["allowed_origins"] = args["allowed_origins"]
+            if "allowed_methods" in args:
+                attr["allowed_methods"] = args["allowed_methods"]
             return await ctx.client.post("/api/v1/edit/cors", {"attr": attr})
     return h
 
@@ -1222,13 +1260,11 @@ def send_test_mail(ctx: AdminContext) -> ToolHandler:
     """
     async def h(args: dict[str, Any]) -> Any:
         with ctx.audit.trace("send_test_mail", args):
-            import shutil
-            import subprocess
-
             if not shutil.which("docker"):
                 raise NotImplementedError(
                     "send_test_mail requires Docker access on the Mailcow host. "
-                    "Run this tool from a machine with `docker exec` access to mailcowdockerized-postfix-mailcow-1, "
+                    "Run this tool from a machine with `docker exec` access to "
+                    "mailcowdockerized-postfix-mailcow-1, "
                     "or send via your own SMTP submission credentials."
                 )
             msg = (
@@ -1240,7 +1276,7 @@ def send_test_mail(ctx: AdminContext) -> ToolHandler:
             r = subprocess.run(
                 ["docker", "exec", "-i", "mailcowdockerized-postfix-mailcow-1",
                  "sendmail", args["to_addr"]],
-                input=msg.encode(), capture_output=True, timeout=30,
+                input=msg.encode(), capture_output=True, timeout=30, check=False,
             )
             if r.returncode != 0:
                 raise RuntimeError(f"sendmail failed: {r.stderr.decode()}")

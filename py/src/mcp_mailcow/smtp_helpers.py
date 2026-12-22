@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import smtplib
 import socket
 import ssl
@@ -16,6 +17,9 @@ from .config import UserConfig
 # in the fleet sent a given mail, even when the From address is shared
 # across multiple agents.
 _HOSTNAME = socket.gethostname()
+
+#: Submission port that uses implicit TLS instead of STARTTLS.
+_SMTPS_PORT = 465
 
 
 def build_message(
@@ -61,8 +65,6 @@ def build_message(
         msg.add_alternative(body_html, subtype="html")
 
     for att in attachments or []:
-        import base64
-
         data = base64.b64decode(att["content_b64"])
         mime = att.get("mime_type", "application/octet-stream")
         maintype, _, subtype = mime.partition("/")
@@ -83,7 +85,7 @@ def send_via_submission(config: UserConfig, msg: EmailMessage) -> str:
         ctx.verify_mode = ssl.CERT_NONE
 
     smtp_host = config.smtp_host or config.host
-    if config.smtp_port == 465:
+    if config.smtp_port == _SMTPS_PORT:
         with smtplib.SMTP_SSL(smtp_host, config.smtp_port, context=ctx, timeout=30) as s:
             s.login(config.mail_user, config.mail_pass)
             s.send_message(msg)

@@ -97,7 +97,9 @@ class MailcowClient:
             # On transient network/timeout errors, force the client to be
             # rebuilt on the next call. This avoids a broken pool from
             # hanging subsequent requests.
-            logger.warning("transient httpx error on %s %s: %s — will rebuild client", method, path, e)
+            logger.warning(
+                "transient httpx error on %s %s: %s — will rebuild client", method, path, e
+            )
             await self.aclose()
             raise MailcowAPIError(f"{method} {path}: {type(e).__name__}: {e}") from e
 
@@ -128,7 +130,7 @@ class MailcowClient:
 
     # Async-context-manager support is kept for ad-hoc scripts/tests.
     # The MCP server itself uses the explicit aclose() at shutdown.
-    async def __aenter__(self) -> "MailcowClient":
+    async def __aenter__(self) -> MailcowClient:
         return self
 
     async def __aexit__(self, *_: Any) -> None:

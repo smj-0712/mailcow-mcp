@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import email
 import logging
+import ssl
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from email.message import EmailMessage, Message
-from typing import Any, Iterator
+from typing import Any
 
 from imapclient import IMAPClient
 
@@ -41,8 +43,6 @@ def imap_session(config: UserConfig) -> Iterator[IMAPClient]:
 
 
 def _insecure_context() -> Any:
-    import ssl
-
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import email
+import shlex
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from email.message import EmailMessage
@@ -105,7 +106,6 @@ def search_messages(ctx: UserContext) -> ToolHandler:
 
             # IMAP SEARCH expects a list of tokens (criteria + values).
             # We split the query string respecting double-quoted segments.
-            import shlex
             criteria = shlex.split(query)
 
             with imap_session(ctx.config) as imap:
@@ -174,11 +174,12 @@ def download_attachment(ctx: UserContext) -> ToolHandler:
                 for part in msg.walk():
                     cid = part.get("Content-ID")
                     fname = part.get_filename()
-                    if cid == target_part_id or fname == target_part_id:
+                    if target_part_id in (cid, fname):
                         data = part.get_payload(decode=True) or b""
                         if len(data) > max_bytes:
                             raise RuntimeError(
-                                f"attachment {target_part_id} ({len(data)} bytes) exceeds max_size_mb"
+                                f"attachment {target_part_id} ({len(data)} bytes) "
+                                "exceeds max_size_mb"
                             )
                         return {
                             "filename": fname,
@@ -320,7 +321,10 @@ def reply_to_message(ctx: UserContext) -> ToolHandler:
 
             body = args["body"]
             if include_quoted:
-                quoted = "\n\n---\nOn " + orig.get("Date", "?") + ", " + (orig.get("From", "?")) + " wrote:\n"
+                quoted = (
+                    "\n\n---\nOn " + orig.get("Date", "?") + ", "
+                    + (orig.get("From", "?")) + " wrote:\n"
+                )
                 orig_body = ""
                 for part in orig.walk():
                     if part.get_content_type() == "text/plain":
@@ -338,7 +342,9 @@ def reply_to_message(ctx: UserContext) -> ToolHandler:
                 body=body,
                 cc=cc,
                 in_reply_to=orig.get("Message-ID"),
-                references=" ".join(filter(None, [orig.get("References", ""), orig.get("Message-ID", "")])).strip() or None,
+                references=" ".join(
+                    filter(None, [orig.get("References", ""), orig.get("Message-ID", "")])
+                ).strip() or None,
             )
             mid = send_via_submission(ctx.config, msg)
             appended = append_to_sent(ctx.config, msg)
@@ -464,13 +470,16 @@ def mark_unread(ctx: UserContext) -> ToolHandler:
 
 def mark_flagged(ctx: UserContext) -> ToolHandler:
     async def h(args: dict[str, Any]) -> Any:
-        return await _set_flag_handler(ctx, "mark_flagged", "\\Flagged", bool(args.get("value", True)))(args)
+        handler = _set_flag_handler(ctx, "mark_flagged", "\\Flagged", bool(args.get("value", True)))
+        return await handler(args)
     return h
 
 
 def set_custom_flag(ctx: UserContext) -> ToolHandler:
     async def h(args: dict[str, Any]) -> Any:
-        return await _set_flag_handler(ctx, "set_custom_flag", args["flag"], bool(args.get("value", True)))(args)
+        value = bool(args.get("value", True))
+        handler = _set_flag_handler(ctx, "set_custom_flag", args["flag"], value)
+        return await handler(args)
     return h
 
 
