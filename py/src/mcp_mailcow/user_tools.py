@@ -487,6 +487,8 @@ def move_message(ctx: UserContext) -> ToolHandler:
 
 def delete_message(ctx: UserContext) -> ToolHandler:
     async def h(args: dict[str, Any]) -> Any:
+        if args.get("purge") and not args.get("confirm"):
+            raise ConfirmationRequired("delete_message with purge=true requires confirm=true")
         with ctx.audit.trace("delete_message", args):
             uid = int(args["uid"])
             folder = args.get("folder", "INBOX")

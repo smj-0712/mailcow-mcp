@@ -128,6 +128,22 @@ def is_write_call(tool_def: dict[str, Any], arguments: dict[str, Any] | None) ->
     return any(args.get(p) for p in tool_def.get("write_params") or ())
 
 
+def needs_confirm(tool_def: dict[str, Any], arguments: dict[str, Any] | None) -> bool:
+    """Whether a call must be refused because ``confirm`` is missing or false.
+
+    That is the case when the tool's ``confirm`` param is required, or when the
+    call sets one of its ``confirm_params`` (e.g. ``delete_message`` with
+    ``purge: true``).
+    """
+    args = arguments or {}
+    if args.get("confirm"):
+        return False
+    confirm = (tool_def.get("params") or {}).get("confirm") or {}
+    if confirm.get("required") is True:
+        return True
+    return any(args.get(p) for p in tool_def.get("confirm_params") or ())
+
+
 def visible_tools(
     tool_defs: list[dict[str, Any]], enable_write_tools: bool
 ) -> list[dict[str, Any]]:

@@ -32,7 +32,14 @@ from .audit import AuditLogger
 from .config import load_admin_config, load_all_config, load_user_config
 from .exceptions import AccessDenied, ConfirmationRequired
 from .registry import ToolHandler, build_admin_registry, build_user_registry
-from .schema import Mode, ToolPolicy, load_schema, to_mcp_tool, tools_for_mode
+from .schema import (
+    Mode,
+    ToolPolicy,
+    load_schema,
+    needs_confirm,
+    to_mcp_tool,
+    tools_for_mode,
+)
 from .secret_sanitize import sanitize_exception
 
 logger = logging.getLogger("mcp_mailcow")
@@ -140,12 +147,24 @@ def create_server(
             return ToolOutcome(msg.format(name=name), is_error=True)
         handler = registry[name]
         try:
+            # Before the handler: in all mode the handler creates a temporary
+            # app password, which a refused call must not do.
+            if needs_confirm(tool_def, arguments):
+                raise ConfirmationRequired(f"{name} requires confirm=true")
             result = await handler(arguments)
         except AccessDenied as e:
             # Already audited by the raiser; the message carries no secret.
             return ToolOutcome(f"error: {e}", is_error=True)
         except ConfirmationRequired as e:
             # Nothing was executed, so on 2.x this is flagged as an error too.
+            refusal_audit = audit_for(tool_def, arguments or {}) if audit_for else audit
+            refusal_audit.write(
+                action=name,
+                params=arguments or {},
+                result="denied",
+                duration_ms=0,
+                error="confirmation required",
+            )
             return ToolOutcome(
                 f"⚠ {e}\nAdd `confirm: true` to the arguments and retry.",
                 is_error=True,

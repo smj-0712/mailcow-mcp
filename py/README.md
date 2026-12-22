@@ -29,7 +29,7 @@ Mailcow 서버를 Claude 등 MCP 클라이언트에서 다루는 MCP 서버입�
 admin 도구와 user 도구를 한 서버에서 제공하고, user 도구는 `mailbox` 인자로 허용된 여러 메일함을 다룹니다.
 기본값으로는 읽기 도구 41개만 노출합니다. 자세한 내용과 위험은 [all 모드](#all-모드)를 보세요.
 
-삭제 계열 도구와 `mailbox_set_password`는 `confirm: true`가 있어야 실행됩니다.
+삭제 계열 도구, `mailbox_set_password`, `delete_message`의 `purge: true`는 `confirm: true`가 있어야 실행됩니다.
 생성/수정 도구는 확인 없이 바로 적용되니 주의하세요.
 
 각 도구에는 `tools-schema.yaml`의 `readonly: true|false` 분류가 붙어 있습니다
@@ -257,6 +257,8 @@ admin 모드 변수(`MAILCOW_ADMIN_URL`, `MAILCOW_ADMIN_API_KEY`, `MCP_MAILCOW_A
 - TLS는 이 서버가 처리하지 않습니다. 외부에 공개할 때는 HTTPS 리버스 프록시 뒤에 두세요.
 
 ## 쓰기 도구 게이트
+
+> **주의:** 쓰기 도구를 켜면 메일 복사(BCC)·전달(별칭·전송 맵) 규칙도 만들 수 있어, 읽은 메일에 심어진 지시에 모델이 속으면 메일이 외부로 새어 나갈 수 있습니다.
 
 `MCP_MAILCOW_ENABLE_WRITE_TOOLS`가 `false`이면 `tools-schema.yaml`에서 `readonly: true`가 아닌 도구를
 `tools/list`에서 숨기고, 이름을 알고 호출해도 핸들러를 실행하지 않고 거부합니다. 거부한 호출은 감사 로그에
